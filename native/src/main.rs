@@ -2464,8 +2464,26 @@ impl App {
         let cross = Rect::from_min_max(Pos2::new(inner.left(), ends_y - 60.0), Pos2::new(inner.right(), ends_y - 4.0));
         self.cross_rect = cross;
         p.text(cross.left_top() - Vec2::new(0.0, 4.0), Align2::LEFT_BOTTOM, "Crossfader", body(11.5), soft());
+        // While a programmed scratch plays, the crossfader shows its cuts: it snaps away from
+        // that deck when the scratch closes the fader and back when it opens. Where you left
+        // it is kept, and it returns there when the scratch ends.
         let mut x = self.crossfader;
-        if fader(ui, cross, "crossfader", &mut x, 0.0, 1.0, false, WALL, Some(0.5)) {
+        let mut cutting = None;
+        for d in 0..DECKS {
+            let now = self.now(d);
+            if let (true, Some((_, _, shape))) = (now.pattern, self.decks[d].pattern_shape.as_ref()) {
+                cutting = Some(d);
+                if shape.closed(now.pattern_progress.clamp(0.0, 1.0) * shape.beats) {
+                    x = if d == 0 { 1.0 } else { 0.0 };
+                }
+            }
+        }
+        if let Some(d) = cutting {
+            let tint = if sl() { ink() } else { DECK_COLOR[d] };
+            p.text(cross.right_top() - Vec2::new(0.0, 4.0), Align2::RIGHT_BOTTOM, format!("Deck {} scratch", DECK_NAME[d]), body(11.5), tint);
+        }
+        let shown = x;
+        if fader(ui, cross, "crossfader", &mut x, 0.0, 1.0, false, WALL, Some(0.5)) && (cutting.is_none() || x != shown) {
             self.set_crossfader(x);
         }
 
