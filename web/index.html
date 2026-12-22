@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Turntablist</title>
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem('tt-theme');
+        if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="preload" href="fonts/anybody.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <h1 class="vh">Turntablist</h1>
+    <div class="banner">
+      <img src="art/turntablist.webp" width="1774" height="887"
+        alt="Turntablist in graffiti lettering, with a DJ in headphones scratching on two turntables">
+    </div>
+    <div class="bar">
+      <p class="sub">Two decks, a backing deck, sample pads and a mixer, running on the Rust engine</p>
+    <fieldset class="theme">
+      <legend class="vh">Theme</legend>
+      <label><input type="radio" name="theme" value="light"><span>Light</span></label>
+      <label><input type="radio" name="theme" value="dark"><span>Dark</span></label>
+      <label><input type="radio" name="theme" value="auto"><span>Auto</span></label>
+    </fieldset>
+    </div>
+  </header>
+
+  <main class="rig">
+    <section class="waves" aria-label="Waveforms. Drag sideways to scratch.">
+      <div class="display" data-deck="0"><canvas></canvas></div>
+      <div class="display" data-deck="1"><canvas></canvas></div>
+    </section>
+
+    <section class="backing" aria-label="Backing deck">
+      <div class="bk-head">
+        <h2>Backing</h2>
+        <p class="status" id="bk-status" role="status">A track to scratch over. It plays straight to the output, past the crossfader.</p>
+      </div>
+      <button type="button" class="start" id="bk-start" aria-pressed="false" disabled>Start</button>
+      <div class="bk-time">
+        <span id="bk-time">0:00.0</span>
+        <div class="bk-progress" aria-hidden="true"><span id="bk-progress"></span></div>
+      </div>
+      <div class="bk-vol">
+        <label for="bk-vol">Backing volume</label>
+        <input type="range" id="bk-vol" min="0" max="1" step="0.01" value="0.8">
+      </div>
+      <div class="bk-buttons">
+        <button type="button" class="quiet" id="bk-demo">Load practice beat</button>
+        <button type="button" class="quiet" id="bk-open">Open audio file</button>
+        <button type="button" class="quiet" id="bk-loop" aria-pressed="true">Loop</button>
+        <input type="file" id="bk-file" accept="audio/*" hidden>
+      </div>
+    </section>
+
+    <div class="bed">
+      <section class="deck" data-deck="0" aria-label="Deck A"></section>
+
+      <section class="mixer" aria-label="Mixer">
+        <h2>Mixer</h2>
+        <div class="channels">
+          <div class="channel">
+            <input type="range" id="vol-0" class="vol" min="0" max="1" step="0.01" value="1">
+            <label for="vol-0">Volume A</label>
+          </div>
+          <div class="meter" aria-hidden="true"><span id="level"></span></div>
+          <div class="channel">
+            <input type="range" id="vol-1" class="vol" min="0" max="1" step="0.01" value="1">
+            <label for="vol-1">Volume B</label>
+          </div>
+        </div>
+        <div class="xfade">
+          <label for="xf">Crossfader</label>
+          <input type="range" id="xf" min="0" max="1" step="0.005" value="0.5">
+          <div class="ends" aria-hidden="true"><span>A</span><span>B</span></div>
+        </div>
+        <button type="button" id="curve" aria-pressed="false">Curve: smooth</button>
+      </section>
+
+      <section class="deck" data-deck="1" aria-label="Deck B"></section>
+    </div>
+  </main>
+
+  <footer class="facts">
+    <dl>
+      <div><dt>Engine</dt><dd>Rust core as WebAssembly</dd></div>
+      <div><dt>Sample rate</dt><dd id="f-rate">Not started</dd></div>
+      <div><dt>Output latency</dt><dd id="f-latency">Not started</dd></div>
+      <div><dt>Keys</dt><dd>Z starts and stops deck A, M deck B, B the backing deck. 1 to 8 play the pads of the deck you last touched. Arrows nudge the focused record or fader.</dd></div>
+    </dl>
+  </footer>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

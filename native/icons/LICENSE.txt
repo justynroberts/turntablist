@@ -1,0 +1,4 @@
+These icons are from the Solar icon set by 480 Design
+(https://www.figma.com/community/file/1166831539721848736),
+licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
+They were recoloured white so the app can tint them.

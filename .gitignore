@@ -1,0 +1,9 @@
+# Build output and things made on one machine
+/target/
+/dist/
+node_modules/
+# Build settings that hold this machine's paths, and a 64 MB tool they point at
+/.cargo/
+/tools/llvm-dlltool.exe
+# Saved by the program beside itself
+turntablist-*.txt
