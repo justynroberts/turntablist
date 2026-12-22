@@ -1,5 +1,7 @@
 # Turntablist: milestone 0 engine spike
 
+Site and downloads: https://justynroberts.github.io/turntablist/
+
 One Rust engine core, run two ways: as WebAssembly in a browser tab, and as
 native code in a desktop window. Both scratch the same built-in practice
 record, or any audio file you give them.

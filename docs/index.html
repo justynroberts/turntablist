@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Turntablist: scratch decks</title>
+<meta name="description" content="Two turntables, a mixer and a library of programmed scratches, for a touch screen, a mouse or a MIDI controller. Free, for Windows, with Mac and Linux builds on the way.">
+<script>
+  // Apply the saved theme before the page paints.
+  (function () {
+    var saved = null;
+    try { saved = localStorage.getItem("turntablist-theme"); } catch (e) {}
+    if (saved === "light" || saved === "dark") document.documentElement.dataset.theme = saved;
+  })();
+</script>
+<style>
+  @font-face { font-family: "Anybody"; src: url("fonts/anybody.woff2") format("woff2"); font-weight: 100 900; font-stretch: 50% 150%; font-display: swap; }
+  @font-face { font-family: "Azeret Mono"; src: url("fonts/azeret-mono-400.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+  @font-face { font-family: "Azeret Mono"; src: url("fonts/azeret-mono-600.woff2") format("woff2"); font-weight: 600; font-display: swap; }
+
+  :root {
+    color-scheme: light;
+    --color-bg: oklch(95% 0.012 75);
+    --color-surface: oklch(91% 0.014 75);
+    --color-text: oklch(22% 0.015 60);
+    --color-muted: oklch(44% 0.015 60);
+    --color-line: oklch(80% 0.015 75);
+    --color-accent: oklch(52% 0.17 45);
+    --color-accent-text: oklch(97% 0.01 75);
+    /* The painted wall the artwork hangs on stays dark in both themes. */
+    --wall: oklch(16% 0.008 60);
+    --wall-text: oklch(90% 0.02 80);
+    --radius: 10px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      color-scheme: dark;
+      --color-bg: oklch(15% 0.008 60);
+      --color-surface: oklch(20% 0.009 60);
+      --color-text: oklch(91% 0.02 80);
+      --color-muted: oklch(70% 0.018 75);
+      --color-line: oklch(31% 0.01 60);
+      --color-accent: oklch(70% 0.16 48);
+      --color-accent-text: oklch(16% 0.01 60);
+      --wall: oklch(11% 0.006 60);
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --color-bg: oklch(15% 0.008 60);
+    --color-surface: oklch(20% 0.009 60);
+    --color-text: oklch(91% 0.02 80);
+    --color-muted: oklch(70% 0.018 75);
+    --color-line: oklch(31% 0.01 60);
+    --color-accent: oklch(70% 0.16 48);
+    --color-accent-text: oklch(16% 0.01 60);
+    --wall: oklch(11% 0.006 60);
+  }
+
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--color-bg);
+    color: var(--color-text);
+    font-family: "Anybody", "Trebuchet MS", sans-serif;
+    font-stretch: 100%;
+    font-size: 17px;
+    line-height: 1.55;
+    caret-color: var(--color-accent);
+  }
+  ::selection { background: var(--color-accent); color: var(--color-accent-text); }
+  a { color: inherit; text-decoration-color: var(--color-accent); text-decoration-thickness: 2px; text-underline-offset: 3px; }
+  a:hover { color: var(--color-accent); }
+  :focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; border-radius: 4px; }
+  img { display: block; max-width: 100%; height: auto; }
+  h1, h2, h3 { font-stretch: 118%; font-weight: 800; line-height: 1.12; letter-spacing: -0.02em; margin: 0; text-wrap: balance; }
+  p { margin: 0; text-wrap: pretty; }
+  .mono { font-family: "Azeret Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 0 24px; }
+
+  /* Top strip */
+  .top { display: flex; align-items: center; gap: 24px; padding: 18px 0; }
+  .top .name { font-weight: 800; font-stretch: 125%; font-size: 19px; text-decoration: none; margin-right: auto; }
+  .top nav { display: flex; gap: 22px; font-size: 15px; }
+  .top nav a { text-decoration: none; color: var(--color-muted); }
+  .top nav a:hover { color: var(--color-text); }
+  .theme { display: inline-flex; border: 1px solid var(--color-line); border-radius: 8px; padding: 2px; }
+  .theme button {
+    font: inherit; font-size: 13px; color: var(--color-muted); background: none; border: 0; padding: 6px 10px; border-radius: 6px; cursor: pointer; min-height: 32px;
+    transition: background-color 150ms cubic-bezier(0.23, 1, 0.32, 1), color 150ms cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  .theme button[aria-pressed="true"] { background: var(--color-text); color: var(--color-bg); }
+  @media (hover: hover) and (pointer: fine) { .theme button:not([aria-pressed="true"]):hover { color: var(--color-text); } }
+
+  /* Opening: the artwork on its wall, the words beside it */
+  .open { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 40px; align-items: end; padding: 8px 0 72px; }
+  .wall { background: var(--wall); border-radius: var(--radius); overflow: hidden; }
+  .open h1 { font-size: clamp(30px, 3.5vw, 46px); }
+  .open .say { padding-bottom: 12px; }
+  .open .say p { margin-top: 18px; color: var(--color-muted); max-width: 44ch; }
+  .get { display: inline-flex; align-items: baseline; gap: 12px; margin-top: 26px; padding: 14px 20px; background: var(--color-accent); color: var(--color-accent-text); border-radius: var(--radius); text-decoration: none; font-weight: 800; font-stretch: 112%; transition: transform 120ms cubic-bezier(0.23, 1, 0.32, 1); }
+  .get:hover { color: var(--color-accent-text); }
+  .get:active { transform: scale(0.97); }
+  .get .mono { font-size: 13px; font-weight: 400; }
+  .open .others { margin-top: 12px; font-size: 14px; color: var(--color-muted); }
+
+  section { padding: 64px 0; border-top: 1px solid var(--color-line); }
+  section > .wrap > h2 { font-size: clamp(26px, 3vw, 36px); margin-bottom: 10px; }
+  .lead { color: var(--color-muted); max-width: 62ch; margin-bottom: 30px; }
+
+  /* Two looks */
+  .looks .pick { display: inline-flex; border: 1px solid var(--color-line); border-radius: 8px; padding: 2px; margin-bottom: 16px; }
+  .looks .pick button { font: inherit; font-size: 14px; background: none; border: 0; color: var(--color-muted); padding: 8px 16px; border-radius: 6px; cursor: pointer; min-height: 40px; }
+  .looks .pick button[aria-pressed="true"] { background: var(--color-text); color: var(--color-bg); }
+  .shot { border-radius: var(--radius); border: 1px solid var(--color-line); background: var(--wall); overflow: hidden; }
+  .looks .shot img[hidden] { display: none; }
+
+  /* What it does: a plain two-column list, no cards */
+  .does dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 56px; margin: 0; }
+  .does dl > div { padding: 18px 0; border-top: 1px solid var(--color-line); }
+  .does dt { font-weight: 800; font-stretch: 112%; }
+  .does dd { margin: 4px 0 0; color: var(--color-muted); font-size: 16px; }
+
+  .more { display: grid; grid-template-columns: 5fr 4fr 3fr; gap: 20px; align-items: start; }
+  .more figure { margin: 0; }
+  .more figcaption { margin-top: 10px; font-size: 14px; color: var(--color-muted); }
+
+  /* Downloads */
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 14px 16px 14px 0; border-top: 1px solid var(--color-line); vertical-align: baseline; }
+  th { font-size: 13px; font-weight: 500; color: var(--color-muted); border-top: 0; }
+  td.mono { font-size: 14px; }
+  td small { display: block; font-size: 14px; color: var(--color-muted); }
+  .note { margin-top: 22px; color: var(--color-muted); font-size: 15px; max-width: 70ch; }
+
+  footer { border-top: 1px solid var(--color-line); padding: 28px 0 48px; font-size: 14px; color: var(--color-muted); }
+  footer p + p { margin-top: 6px; }
+
+  @media (max-width: 767px) {
+    .top nav { display: none; }
+    .open { grid-template-columns: 1fr; gap: 24px; padding-bottom: 48px; }
+    .does dl, .more { grid-template-columns: 1fr; }
+    section { padding: 44px 0; }
+    table, tbody, tr, td { display: block; }
+    thead { display: none; }
+    tr { border-top: 1px solid var(--color-line); padding: 12px 0; }
+    td { border: 0; padding: 2px 0; }
+  }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .get { transition: none; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="name" href="#top">Turntablist</a>
+    <nav aria-label="Sections">
+      <a href="#looks">Looks</a>
+      <a href="#does">What it does</a>
+      <a href="#download">Download</a>
+      <a href="https://github.com/justynroberts/turntablist">Source</a>
+    </nav>
+    <div class="theme" role="group" aria-label="Colour theme">
+      <button type="button" data-theme-pick="auto">Auto</button>
+      <button type="button" data-theme-pick="light">Light</button>
+      <button type="button" data-theme-pick="dark">Dark</button>
+    </div>
+  </header>
+
+  <main id="top">
+    <div class="open">
+      <div class="wall"><img src="turntablist.webp" alt="Turntablist, written in graffiti lettering above a DJ at two turntables" width="1600" height="800"></div>
+      <div class="say">
+        <h1>Scratch decks for a finger, a mouse or a controller</h1>
+        <p>Two turntables, a mixer, eight pads a side and a library of programmed scratches that stay on the beat. Free, and the source is open.</p>
+        <a class="get" href="https://github.com/justynroberts/turntablist/releases/latest/download/turntablist-windows-x86_64.exe">Download for Windows <span class="mono" data-version>0.1.0</span></a>
+        <p class="others">Mac and Linux builds are on the way. <a href="#download">See all downloads</a></p>
+      </div>
+    </div>
+  </main>
+</div>
+
+<section id="looks" class="looks">
+  <div class="wrap">
+    <h2>Two looks, one button apart</h2>
+    <p class="lead">The dark look keeps the screen quiet in a dim room. The silver one is drawn after the SL-1210MK2: brushed top plate, strobe dots, red lamp, tonearm and a pitch scale with a green light at zero.</p>
+    <div class="pick" role="group" aria-label="Which look to show">
+      <button type="button" data-look="dark" aria-pressed="true">Dark</button>
+      <button type="button" data-look="silver" aria-pressed="false">Silver 1210</button>
+    </div>
+    <div class="shot">
+      <img data-shot="dark" src="shots/dark.jpg" alt="The dark look: two records, waveforms above, pads below, mixer in the middle" width="1600" height="900">
+      <img data-shot="silver" src="shots/silver.jpg" alt="The silver look: brushed silver decks with tonearms and strobe dots" width="1600" height="900" loading="lazy" hidden>
+    </div>
+  </div>
+</section>
+
+<section id="does" class="does">
+  <div class="wrap">
+    <h2>What it does</h2>
+    <p class="lead">Built for performing. Everything is one press away and sized for a touch screen.</p>
+    <dl>
+      <div><dt>Two decks and a mixer</dt><dd>Drag a record to scratch it. Volume faders, a crossfader with a sharp or smooth curve, and pitch on each deck.</dd></div>
+      <div><dt>26 programmed scratches</dt><dd>Twenty techniques, from the baby scratch to an 8-click flare, and six combos. Each one works on whatever sound is on the platter.</dd></div>
+      <div><dt>Sequences on a grid</dt><dd>Drag moves onto a 16-step grid to build your own routine. Eight sequences are saved between sessions.</dd></div>
+      <div><dt>In time, on its own</dt><dd>Tempo is found from the track. Scratches lock to the master tempo, and Sync lines one deck's beats up with the other's.</dd></div>
+      <div><dt>Pads</dt><dd>Eight per deck, as one-shots or as sounds to put on the platter and scratch.</dd></div>
+      <div><dt>Record box</dt><dd>Keep your MP3 and WAV tracks in one list and send any of them to deck A or B.</dd></div>
+      <div><dt>MIDI controllers</dt><dd>Teach any control by pressing it. A starting map for the ION Discover DJ is built in.</dd></div>
+      <div><dt>Updates itself</dt><dd>When a new version is out, a button appears. One press fetches it while the music keeps playing.</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>A closer look</h2>
+    <p class="lead">Three screens you will meet after the decks.</p>
+    <div class="more">
+      <figure><div class="shot"><img src="shots/sequence.jpg" alt="The sequence grid on deck A" width="1600" height="900" loading="lazy"></div><figcaption>The sequence grid takes the record's place while you build.</figcaption></figure>
+      <figure><div class="shot"><img src="shots/midi.jpg" alt="The MIDI screen listing each control" width="1600" height="900" loading="lazy"></div><figcaption>The MIDI screen, with the ION Discover DJ map loaded.</figcaption></figure>
+      <figure><div class="shot"><img src="shots/records.jpg" alt="The record box with A and B buttons on each track" width="1600" height="900" loading="lazy"></div><figcaption>The record box. Track names here are examples.</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<section id="download">
+  <div class="wrap">
+    <h2>Download</h2>
+    <p class="lead">Version <span class="mono" data-version>0.1.0</span>. One file, nothing to install: put it in a folder of its own and run it.</p>
+    <table>
+      <thead><tr><th scope="col">System</th><th scope="col">File</th><th scope="col">Good to know</th></tr></thead>
+      <tbody>
+        <tr>
+          <td>Windows 10 and 11</td>
+          <td class="mono"><a href="https://github.com/justynroberts/turntablist/releases/latest/download/turntablist-windows-x86_64.exe">turntablist-windows-x86_64.exe</a></td>
+          <td><small>Not code-signed, so Windows may ask before running it.</small></td>
+        </tr>
+        <tr>
+          <td>Mac, Intel and Apple silicon</td>
+          <td class="mono">turntablist-macos-universal</td>
+          <td><small>Not built yet. It will appear on the <a href="https://github.com/justynroberts/turntablist/releases">releases page</a>.</small></td>
+        </tr>
+        <tr>
+          <td>Linux, 64-bit</td>
+          <td class="mono">turntablist-linux-x86_64</td>
+          <td><small>Not built yet. It will appear on the <a href="https://github.com/justynroberts/turntablist/releases">releases page</a>.</small></td>
+        </tr>
+      </tbody>
+    </table>
+    <p class="note">On opening, Turntablist asks GitHub whether a newer version is out. That is the only thing it sends anywhere. Your sequences, record box and MIDI map are kept in small text files beside the program.</p>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <p>Turntablist is made by FintonLabs. <a href="https://github.com/justynroberts/turntablist">Source on GitHub</a>.</p>
+    <p>Icons in the app are Solar by 480 Design, under CC BY 4.0. Type is Anybody and Azeret Mono, under the SIL Open Font Licence. This project is not connected with Technics or ION Audio.</p>
+  </div>
+</footer>
+
+<script>
+  // Theme: Auto follows the system, Light and Dark are remembered.
+  var root = document.documentElement;
+  var themeButtons = document.querySelectorAll("[data-theme-pick]");
+  function showTheme() {
+    var now = root.dataset.theme || "auto";
+    themeButtons.forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.themePick === now)); });
+  }
+  themeButtons.forEach(function (b) {
+    b.addEventListener("click", function () {
+      var pick = b.dataset.themePick;
+      if (pick === "auto") { delete root.dataset.theme; } else { root.dataset.theme = pick; }
+      try { pick === "auto" ? localStorage.removeItem("turntablist-theme") : localStorage.setItem("turntablist-theme", pick); } catch (e) {}
+      showTheme();
+    });
+  });
+  showTheme();
+
+  // Which look the big picture shows.
+  var lookButtons = document.querySelectorAll("[data-look]");
+  lookButtons.forEach(function (b) {
+    b.addEventListener("click", function () {
+      lookButtons.forEach(function (o) { o.setAttribute("aria-pressed", String(o === b)); });
+      document.querySelectorAll("[data-shot]").forEach(function (img) { img.hidden = img.dataset.shot !== b.dataset.look; });
+    });
+  });
+
+  // Show the newest version number, if GitHub answers.
+  fetch("https://api.github.com/repos/justynroberts/turntablist/releases/latest")
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (release) {
+      if (!release || !release.tag_name) return;
+      document.querySelectorAll("[data-version]").forEach(function (el) { el.textContent = release.tag_name.replace(/^v/, ""); });
+    })
+    .catch(function () {});
+</script>
+</body>
+</html>
