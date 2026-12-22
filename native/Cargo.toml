@@ -17,3 +17,11 @@ image = { version = "0.25", default-features = false, features = ["webp"] }
 resvg = { version = "0.45", default-features = false }
 rfd = "0.15"
 midir = "0.10"
+ureq = { version = "2", default-features = false, features = ["native-tls", "json"] }
+native-tls = "0.2"
+serde_json = "1"
+self-replace = "1"
+
+# Linux needs to be told which window systems to speak.
+[target.'cfg(target_os = "linux")'.dependencies]
+eframe = { version = "0.29", default-features = false, features = ["x11", "wayland"] }

@@ -12,6 +12,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod midi;
+mod update;
 
 use std::f32::consts::{PI, TAU};
 use std::hash::Hash;
@@ -768,6 +769,9 @@ struct App {
     midi_map: midi::Map,
     /// When the opening splash went up, until it has gone.
     splash: Option<std::time::Instant>,
+    /// Whether a newer version is out, and how fetching it is going.
+    update: update::State,
+    update_events: (mpsc::Sender<update::Event>, mpsc::Receiver<update::Event>),
     midi_open: bool,
     /// The record box is showing in place of the decks, which page of it, and the file on each deck.
     box_open: bool,
@@ -783,6 +787,7 @@ struct App {
 
 impl App {
     fn new(ctx: &egui::Context, audio: Audio, file: Option<PathBuf>, snapshot: Option<PathBuf>) -> Self {
+        let _ = &snapshot;
         let saved = look_file().and_then(|f| std::fs::read_to_string(f).ok());
         let asked = std::env::var("TURNTABLIST_LOOK").ok().filter(|_| snapshot.is_some());
         SILVER_LOOK.store(asked.or(saved).is_some_and(|look| look.trim() == "1210"), Relaxed);
@@ -809,6 +814,8 @@ impl App {
             midi: midi::Midi::new(),
             midi_map: midi::Map::load(),
             splash: if snapshot.is_none() || std::env::var_os("TURNTABLIST_SHOW_SPLASH").is_some() { Some(std::time::Instant::now()) } else { None },
+            update: update::State::Nothing,
+            update_events: mpsc::channel(),
             midi_open: false,
             box_open: false,
             box_page: 0,
@@ -851,6 +858,15 @@ impl App {
         }
         if app.snapshot.is_some() && std::env::var_os("TURNTABLIST_SHOW_RECORDS").is_some() {
             app.box_open = true;
+        }
+        if app.snapshot.is_none() {
+            // Ask once, quietly, whether a newer version is out. No answer is no trouble.
+            let tell = app.update_events.0.clone();
+            std::thread::spawn(move || {
+                if let Ok(Some(found)) = update::check() {
+                    let _ = tell.send(update::Event::Found(found));
+                }
+            });
         }
         if app.snapshot.is_some() && std::env::var_os("TURNTABLIST_SHOW_MIDI").is_some() {
             app.midi_open = true;
@@ -2601,6 +2617,13 @@ impl eframe::App for App {
                 _ => {}
             }
         }
+        while let Ok(event) = self.update_events.1.try_recv() {
+            self.update = match event {
+                update::Event::Found(found) => update::State::Available(found),
+                update::Event::Installed(version) => update::State::Ready(version),
+                update::Event::Failed(why) => update::State::Failed(why),
+            };
+        }
         self.midi_poll();
         self.touches(ctx);
 
@@ -2705,7 +2728,39 @@ impl eframe::App for App {
             let midi_button = Rect::from_min_size(Pos2::new(handle.right() - button_w * 3.0 - 74.0, handle.top()), Vec2::new(68.0, handle.height())).shrink2(Vec2::new(0.0, 3.0));
             let box_button = Rect::from_min_size(Pos2::new(midi_button.left() - 112.0, midi_button.top()), Vec2::new(106.0, midi_button.height()));
             let look_button = Rect::from_min_size(Pos2::new(box_button.left() - 110.0, box_button.top()), Vec2::new(104.0, box_button.height()));
-            let grip = Rect::from_min_max(handle.min, Pos2::new(look_button.left() - 6.0, handle.bottom()));
+            // A button appears beside the others only when there is an update to say something about.
+            let update_button = Rect::from_min_size(Pos2::new(look_button.left() - 196.0, look_button.top()), Vec2::new(190.0, look_button.height()));
+            let update_face = match &self.update {
+                update::State::Nothing => None,
+                update::State::Available(found) => Some(format!("|Update to {}|A newer version is out. Press to fetch it; the music keeps playing", found.version)),
+                update::State::Installing(version) => Some(format!("|Fetching {version}|The new version is on its way")),
+                update::State::Ready(version) => Some(format!("|Restart for {version}|The new version is in place. Press to restart into it")),
+                update::State::Failed(why) => Some(format!("|Update failed|{why} Press to try again next time you open Turntablist")),
+            };
+            let grip_end = if update_face.is_some() { update_button.left() } else { look_button.left() };
+            if let Some(update_face) = update_face {
+                if button(ui, update_button, "update", &update_face, body(13.0), DECK_COLOR[0], WALL) {
+                    match std::mem::replace(&mut self.update, update::State::Nothing) {
+                        update::State::Available(found) => {
+                            let tell = self.update_events.0.clone();
+                            self.update = update::State::Installing(found.version.clone());
+                            std::thread::spawn(move || {
+                                let _ = tell.send(match update::install(&found) {
+                                    Ok(()) => update::Event::Installed(found.version),
+                                    Err(why) => update::Event::Failed(why),
+                                });
+                            });
+                        }
+                        update::State::Ready(_) => {
+                            update::restart();
+                            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                        }
+                        update::State::Installing(version) => self.update = update::State::Installing(version),
+                        _ => {}
+                    }
+                }
+            }
+            let grip = Rect::from_min_max(handle.min, Pos2::new(grip_end - 6.0, handle.bottom()));
             if quiet_button(ui, look_button, "look", if sl() { "|1210 look|The SL-1210MK2 look is on. Press for the dark look" } else { "|Dark look|The dark look is on. Press for the SL-1210MK2 look" }, false) {
                 SILVER_LOOK.store(!sl(), Relaxed);
                 if let Some(file) = look_file() {
@@ -2949,6 +3004,9 @@ fn selftest(audio: &mut Audio) -> Result<(), Box<dyn std::error::Error>> {
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut args = std::env::args_os().skip(1);
     let first = args.next().map(PathBuf::from);
+    if first.as_deref().and_then(Path::to_str) == Some("--update") {
+        return update::run_from_command_line();
+    }
     let mut audio = start_audio()?;
     let (file, snapshot) = match first.as_deref().and_then(Path::to_str) {
         Some("--selftest") => return selftest(&mut audio),
